@@ -105,12 +105,12 @@ function lock(r,cv){locked=true;clearInterval(timer);reads=r.ans.slice();
   for(const p of r.pts){x.fillStyle=p.on?'rgba(0,210,70,.9)':'rgba(255,60,60,.35)';x.beginPath();x.arc(p.x,p.y,p.on?6:2.5,0,7);x.fill()}
   $('res').hidden=false;render();$('res').scrollIntoView({behavior:'smooth'})}
 const trunc=x=>Math.floor(x*1e4+1e-9)/1e4;
-function render(){const k=keys[$('code').value]||{};let ok=0,val=0,h='';
+function render(){const k=keys[$('code').value]||{};let ok=0,val=0,nk=0,h='';
   for(let q=1;q<=N;q++){const a=reads[q-1],key=k[q];let c='na';
-    if(key){val++;if(a===key){ok++;c='ok'}else c=(a==='-'||a==='*')?'w':'bad'}
+    val++;if(!key)nk++;else if(a===key){ok++;c='ok'}else c=(a==='-'||a==='*')?'w':'bad'
     h+=`<button class="chip ${c}" data-q="${q}"><i>${q}</i>${a}</button>`}
   $('chips').innerHTML=h;$('score').textContent=val?trunc(ok/val*10):'–';
-  $('sum').textContent=`Mã đề ${$('code').value||'?'} · đúng ${ok}/${val} câu`+(val<N?` · ${N-val} câu không có đáp án (không tính vào tổng)`:'');
+  $('sum').textContent=`Mã đề ${$('code').value||'?'} · đúng ${ok}/${val} câu`+(nk?` · ${nk} câu không có đáp án (tính là sai)`:'');
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const q=+b.dataset.q,o=['A','B','C','D','-'];reads[q-1]=o[(o.indexOf(reads[q-1])+1)%5];render()})}
 function analyze(cv){
   const W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
