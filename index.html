@@ -27,6 +27,8 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
 #chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
 .chip{padding:6px 2px;border-radius:8px;background:var(--bg);color:var(--fg);border:2px solid var(--line);font-weight:700;font-size:16px}.chip i{display:block;font-style:normal;font-size:11px;color:var(--mut);font-weight:400}
 .chip.ok{border-color:var(--ok)}.chip.bad{border-color:var(--bad);color:var(--bad)}.chip.w{border-color:var(--warn);color:var(--warn)}.chip.na{opacity:.5}
+.chip{background:var(--bg);line-height:1.2}.chip b{display:block;font-size:20px}.chip u{display:block;font-size:11px;text-decoration:none;font-weight:400}.chip i{color:inherit;opacity:.85}
+.chip.ok{background:var(--ok);border-color:var(--ok);color:#fff}.chip.bad{background:var(--bad);border-color:var(--bad);color:#fff}.chip.w{background:#f7c600;border-color:#f7c600;color:#1b1f24}.chip.na{opacity:1;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -38,7 +40,7 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
   <div class="row"><select id="code"></select>
   <div class="seg"><button data-n="40" class="on">40 câu</button><button data-n="50">50 câu</button></div></div>
   <details style="margin-top:8px"><summary class="mut">Độ nhạy nét bút</summary>
-  <input id="sens" type="range" min="3" max="20" value="5" style="width:100%"><div class="mut">Tăng nếu bỏ sót dấu X mờ, giảm nếu đọc nhầm nhiễu. Mức hiện tại: <span id="sv">5</span>%</div></details>
+  <input id="sens" type="range" min="2" max="20" value="4" style="width:100%"><div class="mut">Tăng nếu bỏ sót dấu X mờ, giảm nếu đọc nhầm nhiễu. Mức hiện tại: <span id="sv">4</span>%</div></details>
 </section>
 <section class="card">
   <div id="cam"><video id="v" playsinline muted autoplay></video></div>
@@ -48,7 +50,7 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
 <section id="res" class="card" hidden>
   <div class="mut">Điểm (thang 10)</div><div id="score">–</div><div id="sum" class="mut"></div>
   <canvas id="dbg"></canvas>
-  <div class="mut" style="margin-top:8px">Chạm vào một câu để sửa nếu máy đọc nhầm.</div>
+  <div class="mut" style="margin-top:8px">Chấm tròn trên ảnh: <b style="color:var(--ok)">xanh</b> = học sinh tích đúng, <b style="color:var(--bad)">đỏ</b> = tích sai. Bảng dưới hiện <b>đáp án đúng</b> của đề (dòng “HS” là đáp án học sinh): ô xanh = đúng, đỏ = sai, vàng = bỏ trống hoặc tích sai quy cách (2 dấu X, hoặc có ô tô đậm mà dấu X chưa khoanh tròn ⊗). Chạm vào ô để sửa đáp án học sinh nếu máy đọc nhầm.</div>
   <div id="chips"></div>
   <div class="row"><button id="next">➡ Chấm bài tiếp</button></div>
 </section>
@@ -57,7 +59,7 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
 <script>
 const $=id=>document.getElementById(id);
 let keys={},N=40,stream,timer,busy=false,last=null,stable=0,locked=false,reads=[];
-const S=0.12,T=()=>$('sens').value/100;
+const S=0.05,T=()=>$('sens').value/100;
 try{keys=JSON.parse(localStorage.getItem('keys')||'{}');N=+localStorage.getItem('N')||40}catch(e){}
 function st(t){$('st').textContent=t}
 function fillCodes(){const c=Object.keys(keys).sort();$('code').innerHTML=c.map(x=>`<option>${x}</option>`).join('');
@@ -97,19 +99,25 @@ function handle(r,cv){if(r.err){st(r.err);stable=0;last=null;return}
   const s=r.ans.join('');let d=99;if(last)d=[...s].filter((c,i)=>c!==last[i]).length;
   stable=d<=1?stable+1:1;last=s;st(`Đang đọc… ${stable}/3`);
   if(stable>=3&&r.ans.filter(a=>a!=='-').length>=N/4)lock(r,cv)}
-function lock(r,cv){locked=true;clearInterval(timer);reads=r.ans.slice();
+let snap=null;
+function lock(r,cv){locked=true;clearInterval(timer);reads=r.ans.slice();snap={cv,pts:r.pts};
   try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),150)}catch(e){}
   navigator.vibrate&&navigator.vibrate(150);st('✅ Đã đọc xong phiếu');
-  const d=$('dbg');d.width=cv.width;d.height=cv.height;const x=d.getContext('2d');x.drawImage(cv,0,0);
-  for(const p of r.pts){x.fillStyle=p.on?'rgba(0,210,70,.9)':'rgba(255,60,60,.35)';x.beginPath();x.arc(p.x,p.y,p.on?6:2.5,0,7);x.fill()}
   $('res').hidden=false;render();$('res').scrollIntoView({behavior:'smooth'})}
 const trunc=x=>Math.floor(x*1e4+1e-9)/1e4;
+function drawDbg(k){if(!snap)return;const{cv,pts}=snap;let x0=1e9,y0=1e9,x1=-1,y1=-1;
+  for(const p of pts){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}
+  x0=Math.max(0,x0-40);y0=Math.max(0,y0-60);x1=Math.min(cv.width,x1+40);y1=Math.min(cv.height,y1+40);
+  const w=x1-x0,h=y1-y0,d=$('dbg');d.width=w;d.height=h;const x=d.getContext('2d');x.drawImage(cv,x0,y0,w,h,0,0,w,h);
+  for(let q=1;q<=N;q++){const a=reads[q-1],c='ABCD'.indexOf(a);if(c<0)continue;const p=pts[(q-1)*4+c];if(!p)continue;
+    x.fillStyle=k[q]&&a===k[q]?'#1fbf5b':'#e53935';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(p.x-x0,p.y-y0,7,0,7);x.fill();x.stroke()}}
 function render(){const k=keys[$('code').value]||{};let ok=0,val=0,nk=0,h='';
   for(let q=1;q<=N;q++){const a=reads[q-1],key=k[q];let c='na';
-    val++;if(!key)nk++;else if(a===key){ok++;c='ok'}else c=(a==='-'||a==='*')?'w':'bad'
-    h+=`<button class="chip ${c}" data-q="${q}"><i>${q}</i>${a}</button>`}
+    val++;if(!key)nk++;else if(a===key){ok++;c='ok'}else c=(a==='-'||a==='*')?'w':'bad';
+    h+=`<button class="chip ${c}" data-q="${q}"><i>${q}</i><b>${key||'?'}</b><u>HS: ${a==='-'?'trống':a==='*'?'sai quy cách':a}</u></button>`}
   $('chips').innerHTML=h;$('score').textContent=val?trunc(ok/val*10):'–';
   $('sum').textContent=`Mã đề ${$('code').value||'?'} · đúng ${ok}/${val} câu`+(nk?` · ${nk} câu không có đáp án (tính là sai)`:'');
+  drawDbg(k);
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const q=+b.dataset.q,o=['A','B','C','D','-'];reads[q-1]=o[(o.indexOf(reads[q-1])+1)%5];render()})}
 function analyze(cv){
   const W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
@@ -143,17 +151,27 @@ function analyze(cv){
   const Hm=q=>{const[x0,y0]=q.TL,[x1,y1]=q.TR,[x2,y2]=q.BR,[x3,y3]=q.BL,dx1=x1-x2,dx2=x3-x2,sx=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,sy=y0-y1+y2-y3,den=dx1*dy2-dx2*dy1||1e-9;
     const gg=(sx*dy2-sy*dx2)/den,hh=(dx1*sy-dy1*sx)/den;return{a:x1-x0+gg*x1,b:x3-x0+hh*x3,c:x0,d:y1-y0+gg*y1,e:y3-y0+hh*y3,f:y0,g:gg,h:hh}};
   const P=(m,u,v)=>{const w=m.g*u+m.h*v+1;return[(m.a*u+m.b*v+m.c)/w,(m.d*u+m.e*v+m.f)/w]};
-  const ms=tb.map(Hm),n=N>40?13:10,hd=N>40?.8:1.04,tot=hd+n,ans=[],pts=[],th=T();
+  const ms=tb.map(Hm),n=N>40?13:10,hd=N>40?.8:1.04,tot=hd+n,ch=1/tot,cw=.176,rows=[],pts=[];
+  const px=(m,u,v)=>{const[x,y]=P(m,u,v),xi=Math.round(x),yi=Math.round(y);return xi>=0&&yi>=0&&xi<W&&yi<H?yi*W+xi:-1};
   for(let t=0;t<4;t++)for(let rw=0;rw<n;rw++){const q=t*n+rw+1;if(q>N)break;
-    const vc=(hd+rw+.5)/tot,ink=[],fk=[];
-    for(let c=0;c<4;c++){const uc=.295+.176*(c+.5);let hit=0,fh=0,cnt=0;
-      for(let i=0;i<11;i++)for(let j=0;j<11;j++){const[x,y]=P(ms[t],uc+(i/10-.5)*.176*.6,vc+(j/10-.5)*.62/tot);
-        const xi=Math.round(x),yi=Math.round(y);if(xi>=0&&yi>=0&&xi<W&&yi<H){cnt++;const o=yi*W+xi;fh+=b[o];if(!M[o])hit+=b[o]}}
-      ink.push(cnt?hit/cnt:0);fk.push(cnt?fh/cnt:0);const[px,py]=P(ms[t],uc,vc);pts.push({x:px,y:py,on:false,q,c})}
-    const fill=fk.map((v,i)=>v>=.45?i:-1).filter(i=>i>=0),mk=ink.map((v,i)=>v>=th?i:-1).filter(i=>i>=0);
-    let pick=-2;if(fill.length===1)pick=fill[0];else if(mk.length===1)pick=mk[0];else if(mk.length>1)pick=-3;
-    ans.push(pick>=0?'ABCD'[pick]:pick===-3?'*':'-');
-    if(pick>=0)pts[pts.length-4+pick].on=true}
+    const vc=(hd+rw+.5)*ch,ink=[],fk=[],rg=[];
+    for(let c=0;c<4;c++){const uc=.295+cw*(c+.5);let hit=0,fh=0,cnt=0;
+      for(let i=0;i<11;i++)for(let j=0;j<11;j++){const o=px(ms[t],uc+(i/10-.5)*cw*.6,vc+(j/10-.5)*.62*ch);if(o>=0){cnt++;fh+=b[o];if(!M[o])hit+=b[o]}}
+      ink.push(cnt?hit/cnt:0);fk.push(cnt?fh/cnt:0);
+      // vòng khoanh tròn ⊗: có mực ở đủ 4 phía quanh ô
+      let ring=0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){let h2=0;
+        for(const r of[.28,.33,.38,.43,.47])for(const l of[-.16,-.08,0,.08,.16]){const o=px(ms[t],uc+(dx?dx*r:l)*cw,vc+(dy?dy*r:l)*ch);if(o>=0&&b[o])h2++}
+        if(h2>=6)ring++}
+      rg.push(ring>=4);const[x,y]=P(ms[t],uc,vc);pts.push({x,y,q,c})}
+    rows.push({ink,fk,rg})}
+  // so sánh với lượng mực chung của chính bài này: lấy độ đậm dấu X điển hình làm chuẩn
+  const T0=T(),sole=rows.filter(r=>r.ink.filter(v=>v>=T0).length===1&&Math.max(...r.fk)<.45).map(r=>Math.max(...r.ink)).sort((a,b)=>a-b);
+  const ref=sole.length>=3?sole[sole.length>>1]:T0*2.5,thr=Math.max(T0*.6,.4*ref),ans=[];
+  rows.forEach(r=>{const mk=[0,1,2,3].filter(c=>r.ink[c]>=thr||r.fk[c]>=.45),isF=c=>r.fk[c]>=.45||r.ink[c]>=2.6*ref;
+    const fl=mk.filter(isF),ot=mk.filter(c=>!isF(c));let a='-';
+    if(mk.length===1)a='ABCD'[mk[0]];
+    else if(mk.length>1){a='*';if(fl.length===1&&ot.length===1&&r.rg[ot[0]])a='ABCD'[fl[0]]}
+    ans.push(a)});
   return{ans,pts}}
 fillCodes();segUI();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
