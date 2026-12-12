@@ -40,7 +40,7 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
   <div class="row"><select id="code"></select>
   <div class="seg"><button data-n="40" class="on">40 câu</button><button data-n="50">50 câu</button></div></div>
   <details style="margin-top:8px"><summary class="mut">Độ nhạy nét bút</summary>
-  <input id="sens" type="range" min="2" max="20" value="4" style="width:100%"><div class="mut">Tăng nếu bỏ sót dấu X mờ, giảm nếu đọc nhầm nhiễu. Mức hiện tại: <span id="sv">4</span>%</div></details>
+  <input id="sens" type="range" min="2" max="10" value="8" style="width:100%"><div class="mut">Kéo sang <b>phải</b> = nhạy hơn (bắt được dấu X mờ, mảnh). Kéo sang <b>trái</b> nếu máy đọc nhầm vết bẩn. Mức hiện tại: <span id="sv">8</span>/10</div></details>
 </section>
 <section class="card">
   <div id="cam"><video id="v" playsinline muted autoplay></video></div>
@@ -59,7 +59,7 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
 <script>
 const $=id=>document.getElementById(id);
 let keys={},N=40,stream,timer,busy=false,last=null,stable=0,locked=false,reads=[];
-const S=0.05,T=()=>$('sens').value/100;
+const S=0.05,T=()=>(12-$('sens').value)/100;
 try{keys=JSON.parse(localStorage.getItem('keys')||'{}');N=+localStorage.getItem('N')||40}catch(e){}
 function st(t){$('st').textContent=t}
 function fillCodes(){const c=Object.keys(keys).sort();$('code').innerHTML=c.map(x=>`<option>${x}</option>`).join('');
@@ -75,7 +75,9 @@ $('f').onchange=async e=>{const fl=e.target.files[0];if(!fl)return;
   keys=nk;try{localStorage.setItem('keys',JSON.stringify(keys))}catch(e){}fillCodes();if(locked)render()};
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{N=+b.dataset.n;try{localStorage.setItem('N',N)}catch(e){}segUI();frame();reset()});
 function segUI(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',+b.dataset.n===N))}
-$('sens').oninput=()=>$('sv').textContent=$('sens').value;$('code').onchange=()=>locked&&render();
+$('sens').oninput=()=>{$('sv').textContent=$('sens').value;try{localStorage.setItem('sens',$('sens').value)}catch(e){}};
+try{const v=localStorage.getItem('sens');if(v){$('sens').value=v;$('sv').textContent=v}}catch(e){}
+$('code').onchange=()=>locked&&render();
 const ratio=()=>N>40?1.55:1.9;
 function frame(){}
 $('v').onloadedmetadata=()=>{$('cam').style.aspectRatio=$('v').videoWidth+'/'+$('v').videoHeight;frame()};
