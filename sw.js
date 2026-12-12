@@ -1,4 +1,4 @@
-const C='cham-v8',F=['./','index.html','manifest.json','xlsx.full.min.js','icon-192.png','icon-512.png'];
+const C='cham-v9',F=['./','index.html','manifest.json','xlsx.full.min.js','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // ưu tiên bản mới trên mạng; không có mạng thì dùng bản đã lưu (để mỗi lần cập nhật code, điện thoại tự nhận bản mới)

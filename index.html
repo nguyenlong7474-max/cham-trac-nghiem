@@ -56,6 +56,7 @@ select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)
   <div id="qp" class="card" hidden style="margin:10px 0 0"><b id="qt"></b><canvas id="qz"></canvas><div id="qd" class="mut" style="font-size:12px;margin-top:4px"></div><div class="row" id="qb"></div></div>
   <div class="row"><button id="next">➡ Chấm bài tiếp</button></div>
 </section>
+<div class="mut" style="text-align:center;font-size:12px;margin:4px 0 16px">Phiên bản 9 · 12/12/2026</div>
 </main>
 <div id="big" hidden></div>
 <script src="xlsx.full.min.js"></script>
@@ -215,7 +216,10 @@ function analyze(cv){
       if([0,1,2,3].some(c=>c!==mk[0]&&Math.max(r.ink[c],r.fk[c]*.5)>=thr*.6))wk=true}
     else if(mk.length>1){a='*';const fl=mk.filter(isF),ot=mk.filter(c=>!isF(c));
       // hợp lệ: đúng 1 ô tô đậm (>=4/5) và mọi dấu X còn lại đều được khoanh tròn
-      if(fl.length===1&&ot.length>=1&&ot.every(c=>r.rg[c]))a='ABCD'[fl[0]]}
+      if(fl.length===1&&ot.length>=1&&ot.every(c=>r.rg[c]))a='ABCD'[fl[0]];
+      // 2 ô liền kề đều không tô đặc, không khoanh: có thể là MỘT dấu X vẽ vắt qua đường kẻ (như câu 32) hoặc 2 dấu X thật.
+      // Luôn báo ⚠ để giáo viên xem; nếu tổng mực chỉ bằng ~1 dấu X thì tạm lấy ô nhiều mực hơn.
+      else{wk=true;if(mk.length===2&&Math.abs(mk[0]-mk[1])===1&&!fl.length&&!mk.some(c=>r.rg[c])&&r.ink[mk[0]]+r.ink[mk[1]]<=1.9*ref)a='ABCD'[r.ink[mk[0]]>=r.ink[mk[1]]?mk[0]:mk[1]]}}
     else{ // không có dấu rõ ràng: tìm dấu mờ để không bỏ sót
       const cand=[0,1,2,3].map(c=>[Math.max(r.ink[c],r.fk[c]*.5),c]).filter(x=>x[0]>=thr*.4).sort((x,y)=>y[0]-x[0]);
       if(cand.length){wk=true;a=(cand.length===1||cand[0][0]>=2*cand[1][0])?'ABCD'[cand[0][1]]:'*'}}
