@@ -153,23 +153,33 @@ function analyze(cv){
   const Hm=q=>{const[x0,y0]=q.TL,[x1,y1]=q.TR,[x2,y2]=q.BR,[x3,y3]=q.BL,dx1=x1-x2,dx2=x3-x2,sx=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,sy=y0-y1+y2-y3,den=dx1*dy2-dx2*dy1||1e-9;
     const gg=(sx*dy2-sy*dx2)/den,hh=(dx1*sy-dy1*sx)/den;return{a:x1-x0+gg*x1,b:x3-x0+hh*x3,c:x0,d:y1-y0+gg*y1,e:y3-y0+hh*y3,f:y0,g:gg,h:hh}};
   const P=(m,u,v)=>{const w=m.g*u+m.h*v+1;return[(m.a*u+m.b*v+m.c)/w,(m.d*u+m.e*v+m.f)/w]};
-  const ms=tb.map(Hm),n=N>40?13:10,hd=N>40?.8:1.04,tot=hd+n,ch=1/tot,cw=.176,rows=[],pts=[];
+  const ms=tb.map(Hm),n=N>40?13:10,hd=N>40?.8:1.04,tot=hd+n,cw=.176,U0=.295,rows=[],pts=[],SU=200,SV=400;
   const px=(m,u,v)=>{const[x,y]=P(m,u,v),xi=Math.round(x),yi=Math.round(y);return xi>=0&&yi>=0&&xi<W&&yi<H?yi*W+xi:-1};
-  for(let t=0;t<4;t++)for(let rw=0;rw<n;rw++){const q=t*n+rw+1;if(q>N)break;
-    const vc=(hd+rw+.5)*ch,ink=[],fk=[],rg=[];
-    for(let c=0;c<4;c++){const uc=.295+cw*(c+.5);let hit=0,fh=0,cnt=0;
-      for(let i=0;i<11;i++)for(let j=0;j<11;j++){const o=px(ms[t],uc+(i/10-.5)*cw*.6,vc+(j/10-.5)*.62*ch);if(o>=0){cnt++;fh+=b[o];if(!M[o])hit+=b[o]}}
+  // đo vị trí thật của các đường kẻ cột/hàng trong từng bảng (không dùng tỷ lệ cố định)
+  const grid=m=>{const pu=new Float32Array(SU+2),pv=new Float32Array(SV+2);
+    for(let k=0;k<=SU;k++){let h=0;for(let j=0;j<30;j++){const o=px(m,k/SU,.12+.83*j/29);if(o>=0&&M[o])h++}pu[k]=h}
+    for(let k=0;k<=SV;k++){let h=0;for(let j=0;j<24;j++){const o=px(m,.3+.68*j/23,k/SV);if(o>=0&&M[o])h++}pv[k]=h}
+    const pk=(p,S,e,sp,th)=>{const c=Math.round(e*S),w=Math.max(2,Math.round(sp*S));let bk=-1,bv=0;
+      for(let k=Math.max(1,c-w);k<=Math.min(S-1,c+w);k++){const v=p[k-1]+2*p[k]+p[k+1];if(v>bv){bv=v;bk=k}}return bk>=0&&bv>=th*4?bk/S:e};
+    let bu=[0,1,2,3,4].map(j=>pk(pu,SU,U0+j*cw,cw*.35,12)),bv=[];for(let k=0;k<=n;k++)bv.push(pk(pv,SV,(hd+k)/tot,.35/tot,10));
+    if(bu.some((x,j)=>j&&(x-bu[j-1]<cw*.6||x-bu[j-1]>cw*1.4)))bu=[0,1,2,3,4].map(j=>U0+j*cw);
+    if(bv.some((x,k)=>k&&(x-bv[k-1]<.6/tot||x-bv[k-1]>1.4/tot)))bv=bv.map((x,k)=>(hd+k)/tot);
+    return{bu,bv}};
+  for(let t=0;t<4;t++){const g=grid(ms[t]);for(let rw=0;rw<n;rw++){const q=t*n+rw+1;if(q>N)break;
+    const v0=g.bv[rw],v1=g.bv[rw+1],vc=(v0+v1)/2,chc=v1-v0,ink=[],fk=[],rg=[];
+    for(let c=0;c<4;c++){const uc=(g.bu[c]+g.bu[c+1])/2,cwc=g.bu[c+1]-g.bu[c];let hit=0,fh=0,cnt=0;
+      for(let i=0;i<11;i++)for(let j=0;j<11;j++){const o=px(ms[t],uc+(i/10-.5)*cwc*.7,vc+(j/10-.5)*.62*chc);if(o>=0){cnt++;fh+=b[o];if(!M[o])hit+=b[o]}}
       ink.push(cnt?hit/cnt:0);fk.push(cnt?fh/cnt:0);
       // vòng khoanh tròn ⊗: có mực ở đủ 4 phía quanh ô
       let ring=0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){let h2=0;
-        for(const r of[.28,.33,.38,.43,.47])for(const l of[-.16,-.08,0,.08,.16]){const o=px(ms[t],uc+(dx?dx*r:l)*cw,vc+(dy?dy*r:l)*ch);if(o>=0&&b[o])h2++}
+        for(const r of[.28,.33,.38,.43,.47])for(const l of[-.16,-.08,0,.08,.16]){const o=px(ms[t],uc+(dx?dx*r:l)*cwc,vc+(dy?dy*r:l)*chc);if(o>=0&&b[o])h2++}
         if(h2>=6)ring++}
       rg.push(ring>=4);const[x,y]=P(ms[t],uc,vc);pts.push({x,y,q,c})}
-    rows.push({ink,fk,rg})}
+    rows.push({ink,fk,rg})}}
   // so sánh với lượng mực chung của chính bài này: lấy độ đậm dấu X điển hình làm chuẩn
-  const T0=T(),sole=rows.filter(r=>r.ink.filter(v=>v>=T0).length===1&&Math.max(...r.fk)<.45).map(r=>Math.max(...r.ink)).sort((a,b)=>a-b);
+  const T0=T(),sole=rows.filter(r=>r.ink.filter(v=>v>=T0).length===1&&Math.max(...r.fk)<.28).map(r=>Math.max(...r.ink)).sort((a,b)=>a-b);
   const ref=sole.length>=3?sole[sole.length>>1]:T0*2.5,thr=Math.max(T0*.6,.4*ref),ans=[];
-  rows.forEach(r=>{const mk=[0,1,2,3].filter(c=>r.ink[c]>=thr||r.fk[c]>=.45),isF=c=>r.fk[c]>=.45||r.ink[c]>=2.6*ref;
+  rows.forEach(r=>{const mk=[0,1,2,3].filter(c=>r.ink[c]>=thr||r.fk[c]>=.28),isF=c=>r.fk[c]>=.28||r.ink[c]>=2.6*ref;
     const fl=mk.filter(isF),ot=mk.filter(c=>!isF(c));let a='-';
     if(mk.length===1)a='ABCD'[mk[0]];
     else if(mk.length>1){a='*';if(fl.length===1&&ot.length===1&&r.rg[ot[0]])a='ABCD'[fl[0]]}
